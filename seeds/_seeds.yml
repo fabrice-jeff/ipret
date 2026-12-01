@@ -1,0 +1,31 @@
+version: 2
+
+seeds:
+  - name: file_zone_geographique
+    description: >
+      Base officielle des codes postaux (La Poste), séparateur '|'.
+      Les zéros initiaux des codes sont perdus au chargement (lus comme nombres) et restaurés en staging.
+    data_tests:
+      - not_empty
+    columns:
+      - name: code_commune_postal
+        description: Code INSEE de la commune.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: code_postal
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: code_departement
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: code_region
+        data_tests:
+          - not_null:
+              config:
+                severity: warn

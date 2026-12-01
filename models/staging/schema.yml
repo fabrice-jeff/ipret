@@ -1,0 +1,247 @@
+version: 2
+
+# Zone STAGING : nettoyage et typage des données BRONZE.
+# Pour chaque entité :
+#   - _stg_X_deduplicated : vue de travail (trim, valeurs vides -> NULL, typage, row_number rn)
+#   - stg_X               : lignes valides (rn = 1, champs obligatoires renseignés)
+#   - stg_X_rejected      : lignes écartées avec leur motif (incrémental, clé rejection_id)
+
+models:
+  # ---------------------------------------------------------------- Référentiels
+  - name: stg_type_pret
+    description: "Types de prêt nettoyés et dédoublonnés (une ligne par code)."
+    columns:
+      - name: cd_type_pret
+        description: "Code du type de prêt (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_type_pret
+        description: "Libellé du type de prêt (initcap, espaces normalisés)."
+        data_tests: [not_null]
+
+  - name: stg_type_pret_rejected
+    description: "Types de prêt rejetés : code ou libellé manquant, doublon."
+    columns: &rejected_ref_cols
+      - name: rejection_id
+        description: "Clé technique du rejet (hash des colonnes + rn)."
+        data_tests: [not_null, unique]
+      - name: rejected_at
+        description: "Horodatage du rejet (Europe/Paris)."
+      - name: rejected_reason
+        description: "Motif du rejet."
+        data_tests: [not_null]
+
+  - name: stg_type_emprunteur
+    description: "Types d'emprunteur nettoyés et dédoublonnés."
+    columns:
+      - name: cd_type_emprunteur
+        description: "Code du type d'emprunteur (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_type_emprunteur
+        description: "Libellé du type d'emprunteur."
+        data_tests: [not_null]
+
+  - name: stg_type_emprunteur_rejected
+    description: "Types d'emprunteur rejetés."
+    columns: *rejected_ref_cols
+
+  - name: stg_statut_pret
+    description: "Statuts de prêt nettoyés et dédoublonnés."
+    columns:
+      - name: cd_statut_pret
+        description: "Code du statut de prêt (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_statut_pret
+        description: "Libellé du statut de prêt."
+        data_tests: [not_null]
+
+  - name: stg_statut_pret_rejected
+    description: "Statuts de prêt rejetés."
+    columns: *rejected_ref_cols
+
+  - name: stg_statut_emprunteur
+    description: "Statuts d'emprunteur nettoyés et dédoublonnés."
+    columns:
+      - name: cd_statut_emprunteur
+        description: "Code du statut d'emprunteur (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_statut_emprunteur
+        description: "Libellé du statut d'emprunteur."
+        data_tests: [not_null]
+
+  - name: stg_statut_emprunteur_rejected
+    description: "Statuts d'emprunteur rejetés."
+    columns: *rejected_ref_cols
+
+  - name: stg_periodicite_remboursement
+    description: "Périodicités de remboursement nettoyées et dédoublonnées."
+    columns:
+      - name: cd_periodicite_remboursement
+        description: "Code de la périodicité (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_periodicite_remboursement
+        description: "Libellé de la périodicité."
+        data_tests: [not_null]
+
+  - name: stg_periodicite_remboursement_rejected
+    description: "Périodicités de remboursement rejetées."
+    columns: *rejected_ref_cols
+
+  - name: stg_mode_remboursement
+    description: "Modes de remboursement nettoyés et dédoublonnés."
+    columns:
+      - name: cd_mode_remboursement
+        description: "Code du mode de remboursement (clé métier)."
+        data_tests: [not_null, unique]
+      - name: lb_mode_remboursement
+        description: "Libellé du mode de remboursement."
+        data_tests: [not_null]
+
+  - name: stg_mode_remboursement_rejected
+    description: "Modes de remboursement rejetés."
+    columns: *rejected_ref_cols
+
+  # ---------------------------------------------------------------- Géographie
+  - name: stg_file_zone_geographique
+    description: >
+      Référentiel géographique (seed file_zone_geographique) nettoyé : codes complétés à gauche par des zéros,
+      libellés en initcap. Dédoublonné sur le couple (code INSEE, code postal).
+    columns:
+      - name: code_commune_postal
+        description: "Code INSEE de la commune (5 caractères)."
+        data_tests: [not_null]
+      - name: postal_commune_name
+        description: "Nom postal de la commune."
+      - name: code_postal
+        description: "Code postal (5 caractères)."
+        data_tests: [not_null]
+      - name: full_commune_name
+        description: "Nom complet de la commune."
+      - name: code_department
+        description: "Code du département (2 caractères minimum)."
+        data_tests: [not_null]
+      - name: department_name
+        description: "Nom du département."
+      - name: code_region
+        description: "Code de la région."
+        data_tests: [not_null]
+      - name: region_name
+        description: "Nom de la région."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [code_commune_postal, code_postal]
+
+  - name: stg_file_zone_geographique_rejected
+    description: "Lignes géographiques rejetées : champ obligatoire manquant ou doublon."
+    columns: *rejected_ref_cols
+
+  # ---------------------------------------------------------------- Emprunteur
+  - name: stg_emprunteur
+    description: >
+      Emprunteurs valides : noms/prénoms normalisés, date de naissance typée à partir de 5 formats
+      (DD/MM/YYYY, YYYY-MM-DD, DD-MM-YYYY, DD.MM.YYYY, DD/MM/YY). Source du snapshot snap_emprunteur.
+    columns:
+      - name: id_emprunteur
+        description: "Identifiant métier de l'emprunteur."
+        data_tests: [not_null, unique]
+      - name: lb_civilite_emprunteur
+        description: "Civilité."
+      - name: lb_nom_emprunteur
+        description: "Nom de famille."
+        data_tests: [not_null]
+      - name: lb_prenom_emprunteur
+        description: "Prénom."
+        data_tests: [not_null]
+      - name: dt_naissance_emprunteur
+        description: "Date de naissance (DATE)."
+        data_tests: [not_null]
+      - name: lb_email_emprunteur
+        description: "Adresse e-mail."
+      - name: cd_postal_emprunteur
+        description: "Code postal (facultatif)."
+      - name: cd_type_emprunteur
+        description: "Code du type d'emprunteur."
+        data_tests: [not_null]
+      - name: cd_statut_emprunteur
+        description: "Code du statut d'emprunteur."
+        data_tests: [not_null]
+
+  - name: stg_emprunteur_rejected
+    description: "Emprunteurs rejetés : identifiant, nom, prénom, date de naissance, type ou statut manquant/invalide, doublon."
+    columns:
+      - name: rejection_id
+        description: "Clé technique du rejet."
+        data_tests: [not_null, unique]
+      - name: dt_naissance_emprunteur_raw
+        description: "Date de naissance telle que reçue en BRONZE."
+      - name: rejected_at
+        description: "Horodatage du rejet (Europe/Paris)."
+      - name: rejected_reason
+        description: "Motif du rejet."
+        data_tests: [not_null]
+
+  # ---------------------------------------------------------------- Prêt
+  - name: stg_pret
+    description: "Prêts valides : date, montant, durée et taux typés."
+    columns:
+      - name: id_pret
+        description: "Identifiant métier du prêt."
+        data_tests: [not_null, unique]
+      - name: dt_pret
+        description: "Date d'octroi du prêt."
+        data_tests: [not_null]
+      - name: mt_pret
+        description: "Montant du prêt (NUMBER(12,2))."
+        data_tests: [not_null]
+      - name: nb_duree_remboursement
+        description: "Durée de remboursement (nombre d'échéances)."
+        data_tests: [not_null]
+      - name: tx_interet_pret
+        description: "Taux d'intérêt (NUMBER(5,2))."
+        data_tests: [not_null]
+      - name: cd_type_pret
+        description: "Code du type de prêt."
+        data_tests: [not_null]
+      - name: id_emprunteur
+        description: "Identifiant de l'emprunteur."
+        data_tests: [not_null]
+      - name: cd_statut_pret
+        description: "Code du statut du prêt."
+        data_tests: [not_null]
+      - name: cd_periodicite_remboursement
+        description: "Code de la périodicité de remboursement."
+        data_tests: [not_null]
+
+  - name: stg_pret_rejected
+    description: "Prêts rejetés avec valeurs brutes (_raw) et typées pour faciliter l'analyse."
+    columns: *rejected_ref_cols
+
+  # ---------------------------------------------------------------- Remboursement
+  - name: stg_remboursement
+    description: "Remboursements valides : date et montants typés."
+    columns:
+      - name: id_remboursement
+        description: "Identifiant métier du remboursement."
+        data_tests: [not_null, unique]
+      - name: dt_remboursement
+        description: "Date du remboursement."
+        data_tests: [not_null]
+      - name: mt_rembourse
+        description: "Montant total remboursé."
+        data_tests: [not_null]
+      - name: mt_capital_paye
+        description: "Part de capital payée."
+        data_tests: [not_null]
+      - name: mt_interet_paye
+        description: "Part d'intérêts payée."
+        data_tests: [not_null]
+      - name: cd_mode_remboursement
+        description: "Code du mode de remboursement."
+        data_tests: [not_null]
+      - name: id_pret
+        description: "Identifiant du prêt remboursé."
+        data_tests: [not_null]
+
+  - name: stg_remboursement_rejected
+    description: "Remboursements rejetés avec valeurs brutes et typées."
+    columns: *rejected_ref_cols

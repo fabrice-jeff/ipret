@@ -1,0 +1,135 @@
+version: 2
+
+# Bronze = données brutes chargées par Talend, tout en TEXT.
+# Les tests sont en severity: warn : ils SURVEILLENT la qualité de la source (doublons, clés vides)
+# sans bloquer le pipeline, puisque le staging est justement là pour écarter ces lignes (tables stg_*_rejected).
+# Fraîcheur : pas de colonne de date de chargement en bronze, dbt utilise donc les métadonnées
+# Snowflake (LAST_ALTERED). À lancer avec : dbt source freshness
+
+sources:
+  - name: bronze
+    description: Couche brute alimentée par les jobs Talend jRunAllBronzeJob.
+    database: ipret
+    schema: bronze
+    config:
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 7, period: day}
+    tables:
+      - name: type_pret
+        description: "Référentiel des types de prêt."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_type_pret
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: type_emprunteur
+        description: "Référentiel des types d'emprunteur."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_type_emprunteur
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: statut_pret
+        description: "Référentiel des statuts de prêt."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_statut_pret
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: statut_emprunteur
+        description: "Référentiel des statuts d'emprunteur."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_statut_emprunteur
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: periodicite_remboursement
+        description: "Référentiel des périodicités de remboursement."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_periodicite_remboursement
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: mode_remboursement
+        description: "Référentiel des modes de remboursement."
+        data_tests:
+          - not_empty
+        columns:
+          - name: cd_mode_remboursement
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: emprunteur
+        description: "Emprunteurs (données brutes, dates et formats hétérogènes)."
+        data_tests:
+          - not_empty
+        columns:
+          - name: id_emprunteur
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: pret
+        description: "Contrats de prêt (montants et taux en texte)."
+        data_tests:
+          - not_empty
+        columns:
+          - name: id_pret
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: remboursement
+        description: "Remboursements (échéances payées)."
+        data_tests:
+          - not_empty
+        columns:
+          - name: id_remboursement
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn

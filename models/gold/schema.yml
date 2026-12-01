@@ -1,0 +1,205 @@
+version: 2
+
+# Zone GOLD : modèle en étoile pour Power BI.
+# Les hiérarchies SILVER (calendrier, géographie, type/statut emprunteur) sont aplaties dans les dimensions.
+# Les tables sont publiées sous leur nom métier via un alias (gold_dim_x -> dim_x dans le schéma gold).
+
+models:
+  - name: gold_dim_calendar
+    description: "Calendrier aplati (jour > mois > trimestre > semestre > année), restreint à la plage de dates des faits."
+    columns:
+      - name: id_dim_calendar
+        description: "Clé AAAAMMJJ."
+        data_tests: [not_null, unique]
+      - name: dt_calendar
+        description: "Date."
+        data_tests: [not_null, unique]
+      - name: num_jour
+        description: "Jour du mois."
+      - name: lb_jour_semaine
+        description: "Jour de la semaine."
+      - name: id_dim_mois
+        description: "Clé AAAAMM, sert de colonne de tri pour lb_mois dans Power BI."
+      - name: num_mois
+        description: "Numéro du mois."
+      - name: lb_mois
+        description: "Libellé du mois (ex. 'Août 2026')."
+      - name: num_trimestre
+        description: "Numéro du trimestre."
+      - name: lb_trimestre
+        description: "Libellé du trimestre."
+      - name: num_semestre
+        description: "Numéro du semestre."
+      - name: lb_semestre
+        description: "Libellé du semestre."
+      - name: annee
+        description: "Année."
+
+  - name: gold_dim_emprunteur
+    description: >
+      Emprunteur aplati (type, statut, géographie). Une ligne par version SCD2.
+      Géographie en LEFT JOIN : les emprunteurs sans code postal sont conservés avec une géographie vide.
+    columns:
+      - name: id_dim_emprunteur
+        description: "Clé technique de la version."
+        data_tests: [not_null, unique]
+      - name: valid_from
+        description: "Début de validité."
+      - name: valid_to
+        description: "Fin de validité (NULL = courante)."
+      - name: is_current_version
+        description: "1 si version courante."
+      - name: id_emprunteur
+        description: "Identifiant métier."
+      - name: lb_civilite_emprunteur
+        description: "Civilité."
+      - name: lb_nom_emprunteur
+        description: "Nom."
+      - name: lb_prenom_emprunteur
+        description: "Prénom."
+      - name: dt_naissance_emprunteur
+        description: "Date de naissance."
+      - name: lb_email_emprunteur
+        description: "E-mail."
+      - name: cd_type_emprunteur
+        description: "Code du type d'emprunteur."
+      - name: lb_type_emprunteur
+        description: "Libellé du type d'emprunteur."
+      - name: cd_statut_emprunteur
+        description: "Code du statut d'emprunteur."
+      - name: lb_statut_emprunteur
+        description: "Libellé du statut d'emprunteur."
+      - name: cd_postal
+        description: "Code postal."
+      - name: cd_department
+        description: "Code du département."
+      - name: lb_department
+        description: "Nom du département."
+      - name: cd_region
+        description: "Code de la région."
+      - name: lb_region
+        description: "Nom de la région."
+
+  - name: gold_dim_type_pret
+    description: "Types de prêt (copie du SILVER)."
+    columns:
+      - name: id_dim_type_pret
+        description: "Clé technique."
+        data_tests: [not_null, unique]
+      - name: cd_type_pret
+        description: "Code."
+      - name: lb_type_pret
+        description: "Libellé."
+
+  - name: gold_dim_statut_pret
+    description: "Statuts de prêt (copie du SILVER)."
+    columns:
+      - name: id_dim_statut_pret
+        description: "Clé technique."
+        data_tests: [not_null, unique]
+      - name: cd_statut_pret
+        description: "Code."
+      - name: lb_statut_pret
+        description: "Libellé."
+
+  - name: gold_dim_periodicite_remboursement
+    description: "Périodicités de remboursement (copie du SILVER)."
+    columns:
+      - name: id_dim_periodicite_remboursement
+        description: "Clé technique."
+        data_tests: [not_null, unique]
+      - name: cd_periodicite_remboursement
+        description: "Code."
+      - name: lb_periodicite_remboursement
+        description: "Libellé."
+
+  - name: gold_dim_mode_remboursement
+    description: "Modes de remboursement (copie du SILVER)."
+    columns:
+      - name: id_dim_mode_remboursement
+        description: "Clé technique."
+        data_tests: [not_null, unique]
+      - name: cd_mode_remboursement
+        description: "Code."
+      - name: lb_mode_remboursement
+        description: "Libellé."
+
+  - name: gold_fact_pret
+    description: "Fait prêt : une ligne par prêt. Mesures : montant, durée, taux, nombre de prêts."
+    columns:
+      - name: id_pret
+        description: "Identifiant du prêt."
+        data_tests: [not_null, unique]
+      - name: id_dim_calendar
+        description: "Date du prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_calendar'), field: id_dim_calendar}}
+      - name: id_dim_emprunteur
+        description: "Version de l'emprunteur à la date du prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_emprunteur'), field: id_dim_emprunteur}}
+      - name: id_dim_type_pret
+        description: "Type de prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_type_pret'), field: id_dim_type_pret}}
+      - name: id_dim_statut_pret
+        description: "Statut du prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_statut_pret'), field: id_dim_statut_pret}}
+      - name: id_dim_periodicite_remboursement
+        description: "Périodicité de remboursement."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_periodicite_remboursement'), field: id_dim_periodicite_remboursement}}
+      - name: mt_pret
+        description: "Montant du prêt."
+      - name: nb_duree_remboursement
+        description: "Durée de remboursement."
+      - name: tx_interet_pret
+        description: "Taux d'intérêt."
+      - name: nb_pret
+        description: "Compteur (1)."
+
+  - name: gold_fact_remboursement
+    description: "Fait remboursement : une ligne par remboursement, avec les dimensions du prêt (pas de lien vers gold_fact_pret)."
+    columns:
+      - name: id_remboursement
+        description: "Identifiant du remboursement."
+        data_tests: [not_null, unique]
+      - name: id_pret
+        description: "Identifiant du prêt (attribut, pas une clé étrangère)."
+      - name: id_dim_calendar_remboursement
+        description: "Date du remboursement."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_calendar'), field: id_dim_calendar}}
+      - name: id_dim_calendar_pret
+        description: "Date du prêt (relation inactive dans Power BI)."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_calendar'), field: id_dim_calendar}}
+      - name: id_dim_emprunteur
+        description: "Emprunteur."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_emprunteur'), field: id_dim_emprunteur}}
+      - name: id_dim_type_pret
+        description: "Type de prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_type_pret'), field: id_dim_type_pret}}
+      - name: id_dim_statut_pret
+        description: "Statut du prêt."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_statut_pret'), field: id_dim_statut_pret}}
+      - name: id_dim_periodicite_remboursement
+        description: "Périodicité."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_periodicite_remboursement'), field: id_dim_periodicite_remboursement}}
+      - name: id_dim_mode_remboursement
+        description: "Mode de remboursement."
+        data_tests:
+          - relationships: {arguments: {to: ref('gold_dim_mode_remboursement'), field: id_dim_mode_remboursement}}
+      - name: mt_rembourse
+        description: "Montant remboursé."
+      - name: mt_capital_paye
+        description: "Capital payé."
+      - name: mt_interet_paye
+        description: "Intérêts payés."
+      - name: nb_remboursement
+        description: "Compteur (1)."
