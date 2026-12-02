@@ -22,7 +22,7 @@ select
     lb_civilite_emprunteur,
     lb_nom_emprunteur,
     lb_prenom_emprunteur,
-    dt_naissance_emprunteur,
+    try_to_date(trim(DT_NAISSANCE_EMPRUNTEUR), 'DD/MM/YYYY') as DT_NAISSANCE_EMPRUNTEUR,
     lb_email_emprunteur,
     cd_postal_emprunteur,
     cd_type_emprunteur,
