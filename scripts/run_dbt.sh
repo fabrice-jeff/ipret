@@ -8,7 +8,7 @@ mkdir -p logs
 
 # Activer l'environnement Python de dbt | Activate the dbt Python environment
 # ATTENTION : modifier le chemin ci-dessous pour qu'il corresponde à l'emplacement de votre environnement virtuel | WARNING: change the path below to match the location of your virtual environment
-source /chemin/vers/dbt-env/bin/activate
+source /home/fabrice-agbo/Documents/projects/istic/M2/edd/end_to_end/dbt/dbt/bin/activate
 
 # Installer les packages dbt listés dans packages.yml | Install the dbt packages listed in packages.yml
 dbt deps
