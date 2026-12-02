@@ -27,5 +27,5 @@ select
     cd_postal_emprunteur,
     cd_type_emprunteur,
     cd_statut_emprunteur
-from {{ ref('stg_emprunteur') }}
+from {{ source('bronz', 'emprunteur') }}
 {% endsnapshot %}
